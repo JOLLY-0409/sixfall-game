@@ -1,0 +1,2031 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      html {
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        font:
+          14px -apple-system,
+          BlinkMacSystemFont,
+          sans-serif;
+        background: #fff;
+        color: #000;
+      }
+      img {
+        max-width: 100%;
+      }
+      [hidden]:not([hidden="until-found" i]) {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <title>Sixfall</title>
+    <meta
+      name="claude:search"
+      content="Sixfall is a 3D physics sandbox game in an endless sky of floating voxel islands. The player turns gravity in six directions, slows time, builds, breaks, explodes blocks and plays with sand, water, fire, jelly, ropes and black holes. Works with keyboard and mouse or touch."
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Figtree:wght@400;600&display=swap"
+    />
+    <style>
+      /* full-screen world, quiet HUD on the edges */
+      :root {
+        --ink: #fff6e8;
+        --night: #141030;
+        --glass: rgba(20, 16, 48, 0.72);
+        --sun: #ffc24b;
+        --mint: #63e6c4;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: var(--night);
+        color: var(--ink);
+        font:
+          14px/1.45 Figtree,
+          system-ui,
+          sans-serif;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+      }
+      .hud {
+        position: fixed;
+        z-index: 2;
+        background: var(--glass);
+        border-radius: 12px;
+        padding: 8px 12px;
+      }
+      #status {
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        left: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      #status b {
+        font:
+          800 15px Unbounded,
+          sans-serif;
+        color: var(--sun);
+      }
+      #top {
+        position: fixed;
+        z-index: 3;
+        top: calc(10px + env(safe-area-inset-top, 0px));
+        right: 10px;
+        display: flex;
+        gap: 6px;
+      }
+      button {
+        font:
+          600 13px Figtree,
+          sans-serif;
+        color: var(--ink);
+        background: var(--glass);
+        border: 1px solid rgba(255, 246, 232, 0.25);
+        border-radius: 10px;
+        padding: 8px 11px;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible {
+        outline: 2px solid var(--mint);
+      }
+      button.on {
+        background: var(--sun);
+        color: var(--night);
+      }
+      #cross {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        margin: -6px;
+        border: 2px solid var(--ink);
+        border-radius: 50%;
+        z-index: 1;
+        pointer-events: none;
+      }
+      #bar {
+        position: fixed;
+        z-index: 2;
+        left: 8px;
+        right: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        display: flex;
+        gap: 5px;
+        overflow-x: auto;
+        justify-content: safe center;
+      }
+      #bar button {
+        flex: 0 0 auto;
+      }
+      #msg {
+        top: calc(50% + 28px);
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 4;
+        white-space: nowrap;
+        pointer-events: none;
+        max-width: 90vw;
+      }
+      #laws {
+        z-index: 4;
+        right: 10px;
+        top: calc(56px + env(safe-area-inset-top, 0px));
+        width: min(270px, 80vw);
+        max-height: 65%;
+        overflow: auto;
+        touch-action: pan-y;
+      }
+      #laws label {
+        display: block;
+        margin: 6px 0;
+      }
+      #laws input {
+        width: 100%;
+        accent-color: var(--sun);
+      }
+      #laws .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+        margin-top: 6px;
+      }
+      #start {
+        position: fixed;
+        inset: 0;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(20, 16, 48, 0.66);
+        overflow: auto;
+        touch-action: pan-y;
+      }
+      #start > div {
+        max-width: 520px;
+        margin: auto;
+      }
+      h1 {
+        font:
+          800 clamp(38px, 11vw, 78px)/1 Unbounded,
+          sans-serif;
+        margin: 0 0 10px;
+        color: var(--sun);
+      }
+      #start p {
+        margin: 8px 0;
+        font-size: 16px;
+      }
+      #start table {
+        border-collapse: collapse;
+        margin: 12px 0;
+      }
+      #start td {
+        padding: 2px 12px 2px 0;
+        vertical-align: top;
+      }
+      #start td:first-child {
+        color: var(--mint);
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #go {
+        background: var(--sun);
+        color: var(--night);
+        font:
+          800 16px Unbounded,
+          sans-serif;
+        padding: 14px 28px;
+      }
+      #touch {
+        display: none;
+      }
+      body.touch #touch {
+        display: block;
+      }
+      #stick {
+        position: fixed;
+        z-index: 2;
+        left: 18px;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        width: 110px;
+        height: 110px;
+        border-radius: 50%;
+        background: var(--glass);
+      }
+      #knob {
+        position: absolute;
+        left: 33px;
+        top: 33px;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: var(--ink);
+        opacity: 0.7;
+      }
+      #acts {
+        position: fixed;
+        z-index: 2;
+        right: 10px;
+        bottom: calc(68px + env(safe-area-inset-bottom, 0px));
+        display: grid;
+        grid-template-columns: repeat(2, 66px);
+        gap: 7px;
+      }
+      #acts button {
+        height: 52px;
+      }
+      @media (max-width: 600px) {
+        #status {
+          max-width: 46vw;
+          font-size: 12px;
+        }
+        #top button {
+          padding: 7px 8px;
+        }
+      }
+    </style>
+
+    <div class="hud" id="status"></div>
+    <div id="top">
+      <button id="bLaws">Laws</button><button id="bHome">Home</button
+      ><button id="bSnd">Sound on</button>
+    </div>
+    <div id="cross"></div>
+    <div class="hud" id="msg" hidden></div>
+    <div id="bar"></div>
+    <div class="hud" id="laws" hidden></div>
+    <div id="touch">
+      <div id="stick"><div id="knob"></div></div>
+      <div id="acts">
+        <button data-a="grav">Gravity</button><button data-a="fly">Fly</button>
+        <button data-a="alt">Build</button><button data-a="use">Use</button>
+        <button data-a="down">Down</button><button data-a="jump">Jump</button>
+      </div>
+    </div>
+    <div id="start">
+      <div>
+        <h1>Sixfall</h1>
+        <p>
+          An endless sky where <b>you choose which way is down</b>. Look at a
+          cliff, pull gravity toward it, and walk up it. Sand, water, you and
+          everything loose fall the new way.
+        </p>
+        <table>
+          <tr>
+            <td>WASD, mouse</td>
+            <td>Move and look. Shift runs, Space jumps</td>
+          </tr>
+          <tr>
+            <td>G / R</td>
+            <td>Gravity toward your view / back to normal</td>
+          </tr>
+          <tr>
+            <td>Left click</td>
+            <td>Use the chosen tool</td>
+          </tr>
+          <tr>
+            <td>Right click</td>
+            <td>Place the chosen material</td>
+          </tr>
+          <tr>
+            <td>1–8, wheel</td>
+            <td>Pick a tool. C changes material</td>
+          </tr>
+          <tr>
+            <td>T / Z</td>
+            <td>Slow time / freeze time</td>
+          </tr>
+          <tr>
+            <td>X</td>
+            <td>Fly (Space rises, Q sinks)</td>
+          </tr>
+          <tr>
+            <td>Tab, H, Esc</td>
+            <td>Laws of physics, go home, release mouse</td>
+          </tr>
+          <tr>
+            <td>Touch</td>
+            <td>Left ring moves, drag to look, buttons act</td>
+          </tr>
+        </table>
+        <p>Find the golden star shards. There is always another island.</p>
+        <button id="go">Enter the sky</button>
+      </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+      (function () {
+        "use strict";
+        const $ = (id) => document.getElementById(id);
+        if (!window.THREE) {
+          $("start").firstElementChild.innerHTML =
+            "<h1>Sixfall</h1><p>The 3D engine could not load. Check your connection and reload.</p>";
+          return;
+        }
+        const V = (x, y, z) => new THREE.Vector3(x, y, z);
+        const AIR = 0,
+          GRASS = 1,
+          DIRT = 2,
+          STONE = 3,
+          SAND = 4,
+          WATER = 5,
+          WOOD = 6,
+          LEAF = 7,
+          ICE = 8,
+          LAVA = 9,
+          TNT = 10,
+          STAR = 11,
+          BOUNCE = 12,
+          FIRE = 13;
+        const COL = [
+          0, 0x6fcf5a, 0x9a6b45, 0x8d90a6, 0xf2d48a, 0x3fa9f5, 0xa9713f,
+          0x3f9e62, 0xbdeeff, 0xff6a1f, 0xe8434f, 0xffd93d, 0xff6fc4, 0xffa51f,
+        ].map((c) => new THREE.Color(c));
+        const MATS = [
+          [STONE, "Stone"],
+          [SAND, "Sand"],
+          [WATER, "Water"],
+          [LAVA, "Lava"],
+          [WOOD, "Wood"],
+          [ICE, "Ice"],
+          [BOUNCE, "Bounce"],
+          [TNT, "TNT"],
+          [FIRE, "Fire"],
+        ];
+        const TOOLS = [
+          "Break",
+          "Build",
+          "Grab",
+          "Crates",
+          "Jelly",
+          "Rope",
+          "Blast",
+          "Black hole",
+        ];
+        const laws = {
+          g: 1,
+          time: 1,
+          wind: 0,
+          bounce: 0.3,
+          friction: 0.6,
+          drag: 0.1,
+        };
+
+        /* ---------- endless world ---------- */
+        const N = 16,
+          chunks = new Map(),
+          edits = new Map();
+        let score = 0,
+          got = new Set();
+        try {
+          const s = JSON.parse(localStorage.getItem("sixfall") || "{}");
+          (s.e || []).forEach(([k, l]) => edits.set(k, new Map(l)));
+          score = s.s || 0;
+        } catch (e) {}
+        function save() {
+          try {
+            localStorage.setItem(
+              "sixfall",
+              JSON.stringify({
+                s: score,
+                e: [...edits].map(([k, m]) => [k, [...m]]),
+              }),
+            );
+          } catch (e) {}
+        }
+        function hash(x, y, z) {
+          let h =
+            Math.imul(x, 374761393) ^
+            Math.imul(y, 668265263) ^
+            Math.imul(z, 1442695041);
+          h = Math.imul(h ^ (h >>> 13), 1274126177);
+          return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+        }
+        function noise(x, y, z) {
+          const X = Math.floor(x),
+            Y = Math.floor(y),
+            Z = Math.floor(z);
+          let u = x - X,
+            v = y - Y,
+            w = z - Z;
+          u = u * u * (3 - 2 * u);
+          v = v * v * (3 - 2 * v);
+          w = w * w * (3 - 2 * w);
+          const l = (a, b, t) => a + (b - a) * t;
+          return l(
+            l(
+              l(hash(X, Y, Z), hash(X + 1, Y, Z), u),
+              l(hash(X, Y + 1, Z), hash(X + 1, Y + 1, Z), u),
+              v,
+            ),
+            l(
+              l(hash(X, Y, Z + 1), hash(X + 1, Y, Z + 1), u),
+              l(hash(X, Y + 1, Z + 1), hash(X + 1, Y + 1, Z + 1), u),
+              v,
+            ),
+            w,
+          );
+        }
+        function solidGen(x, y, z) {
+          if (x * x + z * z < 324 && y >= -8 && y < 14)
+            return (
+              y < 0 &&
+              (x * x) / 256 + ((y + 1) * (y + 1)) / 36 + (z * z) / 256 < 1
+            );
+          return (
+            noise(x / 26, y / 13, z / 26) * 0.72 +
+              noise(x / 10, y / 8, z / 10) * 0.28 >
+            0.645
+          );
+        }
+        function gen(cx, cy, cz) {
+          const d = new Uint8Array(4096),
+            ox = cx * N,
+            oy = cy * N,
+            oz = cz * N;
+          for (let y = 0; y < N; y++)
+            for (let z = 0; z < N; z++)
+              for (let x = 0; x < N; x++) {
+                const X = ox + x,
+                  Y = oy + y,
+                  Z = oz + z;
+                if (!solidGen(X, Y, Z)) continue;
+                let b = STONE;
+                const biome = noise(X / 90 + 7, Y / 90, Z / 90 + 3);
+                if (!solidGen(X, Y + 1, Z))
+                  b = biome > 0.62 ? SAND : biome < 0.36 ? ICE : GRASS;
+                else if (!solidGen(X, Y + 3, Z)) b = biome > 0.62 ? SAND : DIRT;
+                else if (hash(X, Y, Z) < 0.006) b = LAVA;
+                d[x + z * N + y * 256] = b;
+              }
+          for (let y = 0; y < 9; y++)
+            for (let z = 2; z < 14; z++)
+              for (let x = 2; x < 14; x++) {
+                if (d[x + z * N + y * 256] !== GRASS) continue;
+                const r = hash(ox + x + 99, oy + y, oz + z);
+                if (r < 0.018 && !((ox + x) ** 2 + (oz + z) ** 2 < 200)) {
+                  for (let dy = 3; dy <= 6; dy++)
+                    for (let a = -2; a <= 2; a++)
+                      for (let b = -2; b <= 2; b++)
+                        if (a * a + b * b + (dy - 4.5) ** 2 * 1.6 < 6)
+                          d[x + a + (z + b) * N + (y + dy) * 256] = LEAF;
+                  for (let dy = 1; dy <= 4; dy++)
+                    d[x + z * N + (y + dy) * 256] = WOOD;
+                } else if (r > 0.994) d[x + z * N + (y + 1) * 256] = STAR;
+              }
+          const put = (X, Y, Z, b) => {
+            const x = X - ox,
+              y = Y - oy,
+              z = Z - oz;
+            if (x >= 0 && x < N && y >= 0 && y < N && z >= 0 && z < N)
+              d[x + z * N + y * 256] = b;
+          };
+          /* the home island playground */
+          for (let a = 0; a < 3; a++)
+            for (let b = 0; b < 3; b++) {
+              put(-9 + a, 0, -9 + b, TNT);
+              put(7 + a, 0, -8 + b, SAND);
+              put(8, 1, -7, SAND);
+              put(-9 + a, -1, 6 + b, WATER);
+              put(7 + a, -1, 6 + b, BOUNCE);
+            }
+          for (let h = 0; h < 12; h++)
+            for (let a = -2; a <= 2; a++) put(a, h, -13, STONE);
+          put(0, 1, -10, STAR);
+          return d;
+        }
+        let lastK = "",
+          lastC = null;
+        function chunk(cx, cy, cz) {
+          const k = cx + "," + cy + "," + cz;
+          if (k === lastK) return lastC;
+          let c = chunks.get(k);
+          if (!c) {
+            c = { k, cx, cy, cz, d: gen(cx, cy, cz), mesh: null, dirty: true };
+            const e = edits.get(k);
+            if (e) e.forEach((b, i) => (c.d[i] = b));
+            chunks.set(k, c);
+          }
+          lastK = k;
+          lastC = c;
+          return c;
+        }
+        function get(x, y, z) {
+          return chunk(x >> 4, y >> 4, z >> 4).d[
+            (x & 15) + (z & 15) * 16 + (y & 15) * 256
+          ];
+        }
+        const active = new Set();
+        function wake(x, y, z) {
+          for (const [a, b, c] of [
+            [0, 0, 0],
+            [1, 0, 0],
+            [-1, 0, 0],
+            [0, 1, 0],
+            [0, -1, 0],
+            [0, 0, 1],
+            [0, 0, -1],
+          ]) {
+            const t = get(x + a, y + b, z + c);
+            if (t === SAND || t === WATER || t === LAVA || t === FIRE)
+              active.add(x + a + "," + (y + b) + "," + (z + c));
+          }
+        }
+        function set(x, y, z, b) {
+          const c = chunk(x >> 4, y >> 4, z >> 4),
+            i = (x & 15) + (z & 15) * 16 + (y & 15) * 256;
+          if (c.d[i] === b) return;
+          c.d[i] = b;
+          c.dirty = true;
+          let e = edits.get(c.k);
+          if (!e) edits.set(c.k, (e = new Map()));
+          e.set(i, b);
+          for (const [v, dx, dy, dz] of [
+            [x & 15, 1, 0, 0],
+            [y & 15, 0, 1, 0],
+            [z & 15, 0, 0, 1],
+          ]) {
+            const s = v === 0 ? -1 : v === 15 ? 1 : 0;
+            if (s) {
+              const n = chunks.get(
+                c.cx + dx * s + "," + (c.cy + dy * s) + "," + (c.cz + dz * s),
+              );
+              if (n) n.dirty = true;
+            }
+          }
+          wake(x, y, z);
+        }
+        const solid = (b) =>
+          b !== AIR && b !== WATER && b !== FIRE && b !== LAVA;
+
+        /* ---------- rendering ---------- */
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+        document.body.prepend(renderer.domElement);
+        const scene = new THREE.Scene(),
+          cam = new THREE.PerspectiveCamera(75, 1, 0.1, 300);
+        scene.fog = new THREE.Fog(0x8fbfff, 28, 62);
+        scene.background = new THREE.Color(0x8fbfff);
+        function size() {
+          renderer.setSize(innerWidth, innerHeight);
+          cam.aspect = innerWidth / innerHeight;
+          cam.updateProjectionMatrix();
+        }
+        addEventListener("resize", size);
+        size();
+        const solidMat = new THREE.MeshBasicMaterial({ vertexColors: true }),
+          waterMat = new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.62,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          });
+        const FACES = [
+          [
+            [1, 0, 0],
+            [
+              [1, 0, 0],
+              [1, 1, 0],
+              [1, 1, 1],
+              [1, 0, 1],
+            ],
+            0.82,
+          ],
+          [
+            [-1, 0, 0],
+            [
+              [0, 0, 1],
+              [0, 1, 1],
+              [0, 1, 0],
+              [0, 0, 0],
+            ],
+            0.68,
+          ],
+          [
+            [0, 1, 0],
+            [
+              [0, 1, 0],
+              [0, 1, 1],
+              [1, 1, 1],
+              [1, 1, 0],
+            ],
+            1,
+          ],
+          [
+            [0, -1, 0],
+            [
+              [0, 0, 0],
+              [1, 0, 0],
+              [1, 0, 1],
+              [0, 0, 1],
+            ],
+            0.52,
+          ],
+          [
+            [0, 0, 1],
+            [
+              [1, 0, 1],
+              [1, 1, 1],
+              [0, 1, 1],
+              [0, 0, 1],
+            ],
+            0.76,
+          ],
+          [
+            [0, 0, -1],
+            [
+              [0, 0, 0],
+              [0, 1, 0],
+              [1, 1, 0],
+              [1, 0, 0],
+            ],
+            0.74,
+          ],
+        ];
+        function build(c) {
+          c.dirty = false;
+          if (c.mesh) {
+            scene.remove(c.mesh);
+            c.mesh.children.forEach((m) => m.geometry.dispose());
+            c.mesh = null;
+          }
+          if (!c.d.some((v) => v)) return;
+          const out = [
+              { p: [], c: [], i: [] },
+              { p: [], c: [], i: [] },
+            ],
+            ox = c.cx * N,
+            oy = c.cy * N,
+            oz = c.cz * N;
+          for (let y = 0; y < N; y++)
+            for (let z = 0; z < N; z++)
+              for (let x = 0; x < N; x++) {
+                const b = c.d[x + z * N + y * 256];
+                if (!b) continue;
+                const jit =
+                  b === LAVA || b === STAR || b === FIRE
+                    ? 1.05
+                    : 0.9 + hash(ox + x, oy + y, oz + z) * 0.18;
+                const o = out[b === WATER || b === FIRE ? 1 : 0];
+                for (const [n, q, sh] of FACES) {
+                  const a = x + n[0],
+                    e = y + n[1],
+                    f = z + n[2];
+                  const nb =
+                    a >= 0 && a < N && e >= 0 && e < N && f >= 0 && f < N
+                      ? c.d[a + f * N + e * 256]
+                      : get(ox + a, oy + e, oz + f);
+                  if (
+                    !(
+                      nb === AIR ||
+                      (nb === FIRE && b !== FIRE) ||
+                      (nb === WATER && b !== WATER)
+                    )
+                  )
+                    continue;
+                  const k = o.p.length / 3,
+                    s = b === LAVA || b === STAR || b === FIRE ? 1 : sh;
+                  for (const v of q) {
+                    o.p.push(ox + x + v[0], oy + y + v[1], oz + z + v[2]);
+                    o.c.push(
+                      COL[b].r * s * jit,
+                      COL[b].g * s * jit,
+                      COL[b].b * s * jit,
+                    );
+                  }
+                  o.i.push(k, k + 1, k + 2, k, k + 2, k + 3);
+                }
+              }
+          c.mesh = new THREE.Group();
+          out.forEach((o, j) => {
+            if (!o.i.length) return;
+            const g = new THREE.BufferGeometry();
+            g.setAttribute(
+              "position",
+              new THREE.Float32BufferAttribute(o.p, 3),
+            );
+            g.setAttribute("color", new THREE.Float32BufferAttribute(o.c, 3));
+            g.setIndex(o.i);
+            g.computeBoundingSphere();
+            c.mesh.add(new THREE.Mesh(g, j ? waterMat : solidMat));
+          });
+          scene.add(c.mesh);
+        }
+        const R = 3,
+          OFF = [];
+        for (let x = -R; x <= R; x++)
+          for (let y = -R; y <= R; y++)
+            for (let z = -R; z <= R; z++)
+              if (x * x + y * y + z * z <= R * R + 2) OFF.push([x, y, z]);
+        OFF.sort(
+          (a, b) =>
+            a[0] ** 2 +
+            a[1] ** 2 +
+            a[2] ** 2 -
+            (b[0] ** 2 + b[1] ** 2 + b[2] ** 2),
+        );
+        function stream() {
+          const px = Math.floor(P.pos.x / 16),
+            py = Math.floor(P.pos.y / 16),
+            pz = Math.floor(P.pos.z / 16),
+            t = performance.now();
+          for (const [a, b, c] of OFF) {
+            const h = chunk(px + a, py + b, pz + c);
+            if (h.dirty) build(h);
+            if (performance.now() - t > 9) break;
+          }
+          if (chunks.size > 360)
+            for (const [k, c] of chunks)
+              if (
+                Math.abs(c.cx - px) > R + 1 ||
+                Math.abs(c.cy - py) > R + 1 ||
+                Math.abs(c.cz - pz) > R + 1
+              ) {
+                if (c.mesh) {
+                  scene.remove(c.mesh);
+                  c.mesh.children.forEach((m) => m.geometry.dispose());
+                }
+                chunks.delete(k);
+                lastK = "";
+              }
+        }
+
+        /* ---------- sound ---------- */
+        let ac = null,
+          mute = false;
+        function beep(f, d, type, vol) {
+          if (mute || !ac) return;
+          const o = ac.createOscillator(),
+            g = ac.createGain(),
+            t = ac.currentTime;
+          o.type = type || "sine";
+          o.frequency.setValueAtTime(f, t);
+          o.frequency.exponentialRampToValueAtTime(Math.max(30, f / 3), t + d);
+          g.gain.setValueAtTime(vol || 0.08, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + d);
+          o.connect(g).connect(ac.destination);
+          o.start(t);
+          o.stop(t + d);
+        }
+        let msgT;
+        function say(s) {
+          $("msg").textContent = s;
+          $("msg").hidden = false;
+          clearTimeout(msgT);
+          msgT = setTimeout(() => ($("msg").hidden = true), 1800);
+        }
+
+        /* ---------- collision shared by everything ---------- */
+        function hits(p, h) {
+          for (let x = Math.floor(p.x - h.x); x <= Math.floor(p.x + h.x); x++)
+            for (let y = Math.floor(p.y - h.y); y <= Math.floor(p.y + h.y); y++)
+              for (
+                let z = Math.floor(p.z - h.z);
+                z <= Math.floor(p.z + h.z);
+                z++
+              ) {
+                const b = get(x, y, z);
+                if (solid(b)) return { x, y, z, b };
+              }
+          return null;
+        }
+        const AX = ["x", "y", "z"];
+        function move(o, h, dt, e, onHit) {
+          const steps = Math.max(1, Math.ceil((o.vel.length() * dt) / 0.4));
+          for (let s = 0; s < steps; s++)
+            for (const a of AX) {
+              const d = (o.vel[a] * dt) / steps;
+              if (!d) continue;
+              o.pos[a] += d;
+              const c = hits(o.pos, h);
+              if (!c) continue;
+              o.pos[a] = d > 0 ? c[a] - h[a] - 0.001 : c[a] + 1 + h[a] + 0.001;
+              const speed = Math.abs(o.vel[a]),
+                r = c.b === BOUNCE ? 0.95 : e;
+              o.vel[a] = speed > 2.5 || c.b === BOUNCE ? -o.vel[a] * r : 0;
+              if (c.b === BOUNCE && speed > 2) beep(180 + speed * 15, 0.15);
+              onHit(a, Math.sign(d), c.b, speed);
+            }
+        }
+
+        /* ---------- player ---------- */
+        const P = {
+          pos: V(0.5, 1.2, 0.5),
+          vel: V(0, 0, 0),
+          up: V(0, 1, 0),
+          yaw: 0,
+          pitch: -0.08,
+          frame: new THREE.Quaternion(),
+          view: new THREE.Quaternion(),
+          ground: false,
+          fly: false,
+        };
+        const down = V(0, -1, 0);
+        const half = () =>
+          V(P.up.x ? 0.85 : 0.3, P.up.y ? 0.85 : 0.3, P.up.z ? 0.85 : 0.3);
+        function unstick() {
+          const h = half();
+          if (!hits(P.pos, h)) return;
+          for (let d = 0.2; d < 4; d += 0.2) {
+            const q = P.pos.clone().addScaledVector(P.up, d);
+            if (!hits(q, h)) {
+              P.pos.copy(q);
+              return;
+            }
+          }
+        }
+        function setGravity(dir) {
+          if (dir.distanceTo(down) < 0.1) return;
+          const up = dir.clone().negate();
+          P.frame
+            .premultiply(new THREE.Quaternion().setFromUnitVectors(P.up, up))
+            .normalize();
+          P.up.copy(up);
+          down.copy(dir);
+          unstick();
+          bodies.forEach((b) => (b.rest = false));
+          const x = Math.floor(P.pos.x),
+            y = Math.floor(P.pos.y),
+            z = Math.floor(P.pos.z);
+          for (let a = -20; a <= 20; a++)
+            for (let b = -14; b <= 14; b++)
+              for (let c = -20; c <= 20; c++) {
+                const t = get(x + a, y + b, z + c);
+                if (t === SAND || t === WATER || t === LAVA)
+                  active.add(x + a + "," + (y + b) + "," + (z + c));
+              }
+          flows.clear();
+          beep(520, 0.5, "triangle", 0.12);
+        }
+        function lookDir() {
+          return V(0, 0, -1)
+            .applyEuler(new THREE.Euler(P.pitch, P.yaw, 0, "YXZ"))
+            .applyQuaternion(P.frame);
+        }
+        function gravToLook() {
+          const f = lookDir(),
+            a = [Math.abs(f.x), Math.abs(f.y), Math.abs(f.z)],
+            i = a.indexOf(Math.max(...a)),
+            d = V(0, 0, 0);
+          d[AX[i]] = Math.sign(f[AX[i]]);
+          setGravity(d);
+          say("Down is now where you looked");
+        }
+        function home() {
+          setGravity(V(0, -1, 0));
+          P.pos.set(0.5, 1.2, 0.5);
+          P.vel.set(0, 0, 0);
+          P.yaw = 0;
+          P.pitch = -0.08;
+          say("Home island");
+        }
+
+        /* ---------- loose bodies ---------- */
+        const bodies = [],
+          boxG = new THREE.BoxGeometry(1, 1, 1),
+          ballG = new THREE.SphereGeometry(0.5, 14, 10);
+        function shade(color) {
+          return new THREE.MeshLambertMaterial({
+            color,
+            emissive: new THREE.Color(color).multiplyScalar(0.22),
+          });
+        }
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x40336b, 0.95));
+        function spawn(pos, vel, size, color, ball, life, bomb) {
+          if (bodies.length >= 140) remove(0);
+          const m = new THREE.Mesh(ball ? ballG : boxG, shade(color));
+          m.scale.setScalar(size);
+          scene.add(m);
+          const b = {
+            pos: pos.clone(),
+            vel: vel.clone(),
+            r: size / 2,
+            mesh: m,
+            life: life || 60,
+            bomb,
+            spin: V(
+              Math.random() - 0.5,
+              Math.random() - 0.5,
+              Math.random() - 0.5,
+            ),
+          };
+          m.position.copy(pos);
+          bodies.push(b);
+          return b;
+        }
+        function remove(i) {
+          const b = bodies[i];
+          scene.remove(b.mesh);
+          b.mesh.material.dispose();
+          bodies.splice(i, 1);
+          if (held === b) held = null;
+        }
+        let held = null;
+        function fields(o, dt) {
+          o.vel.addScaledVector(down, 22 * laws.g * dt);
+          o.vel.x += laws.wind * dt;
+          o.vel.multiplyScalar(Math.max(0, 1 - laws.drag * dt));
+          const t = get(
+            Math.floor(o.pos.x),
+            Math.floor(o.pos.y),
+            Math.floor(o.pos.z),
+          );
+          if (t === WATER) {
+            o.vel.addScaledVector(down, -34 * laws.g * dt);
+            o.vel.multiplyScalar(Math.max(0, 1 - 2.5 * dt));
+          }
+          for (const h of holes) {
+            const d = h.pos.clone().sub(o.pos),
+              l = d.length();
+            if (l < 16)
+              o.vel.addScaledVector(
+                d.normalize(),
+                Math.min(90, 500 / (l * l + 1)) * dt,
+              );
+          }
+          if (o.vel.length() > 45) o.vel.setLength(45);
+          return t;
+        }
+        function updateBodies(dt) {
+          for (let i = bodies.length - 1; i >= 0; i--) {
+            const b = bodies[i];
+            b.life -= dt;
+            if (b !== held) {
+              const t = fields(b, dt);
+              let boom = false;
+              move(b, V(b.r, b.r, b.r), dt, laws.bounce, (a, s, blk, speed) => {
+                const k = Math.max(
+                  0,
+                  1 - laws.friction * (blk === ICE ? 0.3 : 8) * dt,
+                );
+                AX.forEach((o) => {
+                  if (o !== a) b.vel[o] *= k;
+                });
+                b.spin.multiplyScalar(0.9);
+                if (b.bomb && speed > 1) boom = true;
+              });
+              if (t === LAVA) b.life -= dt * 40;
+              if (boom) {
+                remove(i);
+                explode(b.pos, 3.6);
+                continue;
+              }
+            }
+            b.mesh.rotation.x += b.spin.x * b.vel.length() * dt;
+            b.mesh.rotation.z += b.spin.z * b.vel.length() * dt;
+            b.mesh.position.copy(b.pos);
+            if (b.life <= 0 || b.pos.distanceTo(P.pos) > 90) remove(i);
+          }
+          for (let i = 0; i < bodies.length; i++)
+            for (let j = i + 1; j < bodies.length; j++) {
+              const a = bodies[i],
+                b = bodies[j],
+                d = b.pos.clone().sub(a.pos),
+                min = a.r + b.r,
+                l = d.length();
+              if (l >= min || l < 1e-4) continue;
+              d.divideScalar(l);
+              const push = (min - l) / 2;
+              for (const [o, s] of [
+                [a, -push],
+                [b, push],
+              ]) {
+                const q = o.pos.clone().addScaledVector(d, s);
+                if (!hits(q, V(o.r, o.r, o.r))) o.pos.copy(q);
+              }
+              const rel = b.vel.clone().sub(a.vel).dot(d);
+              if (rel < 0) {
+                const ma = a.r ** 3,
+                  mb = b.r ** 3,
+                  J = (-(1 + laws.bounce) * rel) / (1 / ma + 1 / mb);
+                a.vel.addScaledVector(d, -J / ma);
+                b.vel.addScaledVector(d, J / mb);
+              }
+            }
+        }
+
+        /* ---------- jelly and ropes (springs) ---------- */
+        const softs = [];
+        function addSoft(s) {
+          softs.push(s);
+          if (softs.length > 10) {
+            const o = softs.shift();
+            scene.remove(o.obj);
+            o.obj.geometry.dispose();
+            o.obj.material.dispose();
+          }
+          scene.add(s.obj);
+        }
+        const pt = (p) => ({
+          pos: p.clone(),
+          old: p.clone(),
+          vel: V(0, 0, 0),
+          pin: false,
+        });
+        function jelly(c) {
+          const pts = [],
+            links = [];
+          for (let x = 0; x < 3; x++)
+            for (let y = 0; y < 3; y++)
+              for (let z = 0; z < 3; z++)
+                pts.push(
+                  pt(
+                    c.clone().add(V(x - 1, y - 1, z - 1).multiplyScalar(0.75)),
+                  ),
+                );
+          for (let i = 0; i < 27; i++)
+            for (let j = i + 1; j < 27; j++) {
+              const d = pts[i].pos.distanceTo(pts[j].pos);
+              if (d < 1.55) links.push([i, j, d, 0.12]);
+            }
+          const idx = (x, y, z) => x * 9 + y * 3 + z,
+            tri = [];
+          for (let u = 0; u < 2; u++)
+            for (let v = 0; v < 2; v++)
+              for (const s of [0, 2])
+                for (const f of [
+                  (a, b) => idx(s, a, b),
+                  (a, b) => idx(a, s, b),
+                  (a, b) => idx(a, b, s),
+                ])
+                  tri.push(
+                    f(u, v),
+                    f(u + 1, v),
+                    f(u + 1, v + 1),
+                    f(u, v),
+                    f(u + 1, v + 1),
+                    f(u, v + 1),
+                  );
+          const g = new THREE.BufferGeometry();
+          g.setAttribute(
+            "position",
+            new THREE.BufferAttribute(new Float32Array(81), 3),
+          );
+          g.setIndex(tri);
+          const m = new THREE.Mesh(
+            g,
+            new THREE.MeshBasicMaterial({
+              color: new THREE.Color().setHSL(Math.random(), 0.8, 0.62),
+              transparent: true,
+              opacity: 0.8,
+              side: THREE.DoubleSide,
+            }),
+          );
+          m.frustumCulled = false;
+          addSoft({ pts, links, obj: m, r: 0.3 });
+        }
+        function rope(anchor) {
+          const pts = [],
+            links = [],
+            dir = down.clone();
+          for (let i = 0; i < 14; i++) {
+            const p = pt(anchor.clone().addScaledVector(dir, i * 0.5));
+            if (i) {
+              p.pos.x += i * 0.08;
+              p.old.x = p.pos.x;
+              links.push([i - 1, i, 0.5, 1]);
+            }
+            pts.push(p);
+          }
+          pts[0].pin = true;
+          const g = new THREE.BufferGeometry();
+          g.setAttribute(
+            "position",
+            new THREE.BufferAttribute(new Float32Array(42), 3),
+          );
+          const l = new THREE.Line(
+            g,
+            new THREE.LineBasicMaterial({ color: 0xfff6e8 }),
+          );
+          l.frustumCulled = false;
+          const w = new THREE.Mesh(ballG, shade(0xffc24b));
+          w.scale.setScalar(1.1);
+          l.add(w);
+          addSoft({ pts, links, obj: l, r: 0.15, weight: w });
+        }
+        function updateSofts(dt) {
+          if (!dt) return;
+          for (const s of softs) {
+            const h = V(s.r, s.r, s.r);
+            for (const p of s.pts) {
+              if (p.pin) continue;
+              p.vel.copy(p.pos).sub(p.old).divideScalar(dt);
+              p.old.copy(p.pos);
+              fields(p, dt);
+              move(p, h, dt, laws.bounce, (a) => {
+                AX.forEach((o) => {
+                  if (o !== a) p.vel[o] *= 1 - laws.friction * 0.1;
+                });
+              });
+            }
+            for (let n = 0; n < 4; n++)
+              for (const [i, j, len, k] of s.links) {
+                const a = s.pts[i],
+                  b = s.pts[j],
+                  d = b.pos.clone().sub(a.pos),
+                  l = d.length() || 1;
+                d.multiplyScalar(((l - len) / l) * k * 0.5);
+                for (const [p, sg] of [
+                  [a, 1],
+                  [b, -1],
+                ]) {
+                  if (p.pin) continue;
+                  const q = p.pos.clone().addScaledVector(d, sg);
+                  if (!hits(q, h)) p.pos.copy(q);
+                }
+              }
+            const arr = s.obj.geometry.attributes.position.array;
+            s.pts.forEach((p, i) => {
+              arr[i * 3] = p.pos.x;
+              arr[i * 3 + 1] = p.pos.y;
+              arr[i * 3 + 2] = p.pos.z;
+            });
+            s.obj.geometry.attributes.position.needsUpdate = true;
+            if (s.weight) s.weight.position.copy(s.pts[s.pts.length - 1].pos);
+            else {
+              const d = P.pos.clone().sub(s.pts[13].pos);
+              if (d.length() < 1.9 && P.vel.dot(down) > 2) {
+                P.vel.addScaledVector(down, -(P.vel.dot(down) * 1.8 + 4));
+                beep(240, 0.2);
+              }
+            }
+          }
+        }
+
+        /* ---------- blasts and black holes ---------- */
+        const holes = [],
+          fuses = [];
+        function explode(at, r) {
+          const x0 = Math.floor(at.x),
+            y0 = Math.floor(at.y),
+            z0 = Math.floor(at.z),
+            n = Math.ceil(r);
+          for (let x = -n; x <= n; x++)
+            for (let y = -n; y <= n; y++)
+              for (let z = -n; z <= n; z++) {
+                if (x * x + y * y + z * z > r * r) continue;
+                const X = x0 + x,
+                  Y = y0 + y,
+                  Z = z0 + z,
+                  b = get(X, Y, Z);
+                if (b === AIR || b === STAR) continue;
+                if (b === TNT) {
+                  fuses.push({
+                    x: X,
+                    y: Y,
+                    z: Z,
+                    t: 0.12 + Math.random() * 0.2,
+                  });
+                  continue;
+                }
+                set(X, Y, Z, AIR);
+                if (
+                  b !== WATER &&
+                  b !== LAVA &&
+                  b !== FIRE &&
+                  Math.random() < 0.16
+                ) {
+                  const v = V(x, y, z)
+                    .normalize()
+                    .multiplyScalar(9 + Math.random() * 8);
+                  spawn(V(X + 0.5, Y + 0.5, Z + 0.5), v, 0.5, COL[b], false, 6);
+                }
+              }
+          const push = (o) => {
+            const d = o.pos.clone().sub(at),
+              l = d.length();
+            if (l < r * 2.5)
+              o.vel.addScaledVector(d.normalize(), (r * 2.5 - l) * 3);
+          };
+          bodies.forEach(push);
+          push(P);
+          softs.forEach((s) =>
+            s.pts.forEach((p) => {
+              const d = p.pos.clone().sub(at),
+                l = d.length();
+              if (l < r * 2)
+                p.old.addScaledVector(d.normalize(), -(r * 2 - l) * 0.08);
+            }),
+          );
+          beep(110, 0.6, "sawtooth", 0.18);
+        }
+        function blackHole(at) {
+          const m = new THREE.Mesh(
+            ballG,
+            new THREE.MeshBasicMaterial({ color: 0x05010f }),
+          );
+          m.scale.setScalar(1.6);
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.95, 0.07, 8, 40),
+            new THREE.MeshBasicMaterial({ color: 0xffc24b }),
+          );
+          m.add(ring);
+          m.position.copy(at);
+          scene.add(m);
+          holes.push({ pos: at.clone(), t: 7, mesh: m, ring });
+          beep(70, 1.5, "sawtooth", 0.12);
+        }
+        function updateHoles(dt) {
+          for (let i = holes.length - 1; i >= 0; i--) {
+            const h = holes[i];
+            h.t -= dt;
+            h.ring.rotation.x += dt * 4;
+            h.ring.rotation.y += dt * 2.3;
+            for (let n = 0; n < 14 && dt; n++) {
+              const v = V(
+                Math.random() - 0.5,
+                Math.random() - 0.5,
+                Math.random() - 0.5,
+              )
+                .normalize()
+                .multiplyScalar(Math.random() * 4.5)
+                .add(h.pos);
+              const x = Math.floor(v.x),
+                y = Math.floor(v.y),
+                z = Math.floor(v.z),
+                b = get(x, y, z);
+              if (b && b !== STAR) {
+                set(x, y, z, AIR);
+                if (Math.random() < 0.25)
+                  spawn(
+                    V(x + 0.5, y + 0.5, z + 0.5),
+                    V(0, 0, 0),
+                    0.35,
+                    COL[b],
+                    false,
+                    2.5,
+                  );
+              }
+            }
+            const d = h.pos.clone().sub(P.pos),
+              l = d.length();
+            if (l < 14 && !P.fly)
+              P.vel.addScaledVector(
+                d.normalize(),
+                Math.min(30, 180 / (l * l + 2)) * dt,
+              );
+            for (let j = bodies.length - 1; j >= 0; j--)
+              if (bodies[j].pos.distanceTo(h.pos) < 1) remove(j);
+            if (h.t <= 0) {
+              scene.remove(h.mesh);
+              holes.splice(i, 1);
+            }
+          }
+          for (let i = fuses.length - 1; i >= 0; i--) {
+            const f = fuses[i];
+            f.t -= dt;
+            if (f.t <= 0) {
+              fuses.splice(i, 1);
+              if (get(f.x, f.y, f.z) === TNT) {
+                set(f.x, f.y, f.z, AIR);
+                explode(V(f.x + 0.5, f.y + 0.5, f.z + 0.5), 3.4);
+              }
+            }
+          }
+        }
+
+        /* ---------- sand, water, lava, fire ---------- */
+        const flows = new Map();
+        let cellT = 0,
+          lavaTurn = 0;
+        const DIRS = [
+          [1, 0, 0],
+          [-1, 0, 0],
+          [0, 1, 0],
+          [0, -1, 0],
+          [0, 0, 1],
+          [0, 0, -1],
+        ];
+        function updateCells() {
+          lavaTurn++;
+          const list = [...active].slice(0, 700),
+            dx = down.x,
+            dy = down.y,
+            dz = down.z,
+            side = DIRS.filter((d) => !(d[0] * dx + d[1] * dy + d[2] * dz));
+          for (const k of list) {
+            active.delete(k);
+            const [x, y, z] = k.split(",").map(Number),
+              b = get(x, y, z);
+            if (b === FIRE) {
+              for (const [a, c, e] of DIRS) {
+                const t = get(x + a, y + c, z + e);
+                if (
+                  (t === WOOD || t === LEAF) &&
+                  Math.random() < 0.08 + Math.max(0, laws.wind * a) * 0.01
+                ) {
+                  set(x + a, y + c, z + e, FIRE);
+                } else if (t === TNT)
+                  fuses.push({ x: x + a, y: y + c, z: z + e, t: 0.3 });
+                else if (t === ICE && Math.random() < 0.05)
+                  set(x + a, y + c, z + e, WATER);
+                else if (t === WATER) {
+                  set(x, y, z, AIR);
+                  break;
+                }
+              }
+              if (get(x, y, z) === FIRE) {
+                if (Math.random() < 0.05) set(x, y, z, AIR);
+                else active.add(k);
+              }
+              continue;
+            }
+            if (b !== SAND && b !== WATER && b !== LAVA) continue;
+            if (b === LAVA) {
+              let stop = false;
+              for (const [a, c, e] of DIRS) {
+                const t = get(x + a, y + c, z + e);
+                if (t === WATER) {
+                  set(x, y, z, STONE);
+                  beep(900, 0.2, "square", 0.03);
+                  stop = true;
+                  break;
+                }
+                if (t === WOOD || t === LEAF) set(x + a, y + c, z + e, FIRE);
+                if (t === TNT)
+                  fuses.push({ x: x + a, y: y + c, z: z + e, t: 0.3 });
+                if (t === ICE) set(x + a, y + c, z + e, WATER);
+              }
+              if (stop) continue;
+              if (lavaTurn % 3) {
+                active.add(k);
+                continue;
+              }
+            }
+            const free = (X, Y, Z) => {
+              const t = get(X, Y, Z);
+              return t === AIR || t === FIRE || (b === SAND && t === WATER);
+            };
+            let to = free(x + dx, y + dy, z + dz)
+                ? [x + dx, y + dy, z + dz]
+                : null,
+              f = flows.get(k) || 0;
+            if (!to) {
+              const s = Math.floor(Math.random() * 4);
+              for (let i = 0; i < 4 && !to; i++) {
+                const d = side[(s + i) % 4],
+                  a = x + d[0],
+                  c = y + d[1],
+                  e = z + d[2];
+                if (free(a, c, e) && free(a + dx, c + dy, e + dz))
+                  to = [a + dx, c + dy, e + dz];
+              }
+              if (!to && b !== SAND && f < 10) {
+                const d = side[s],
+                  a = x + d[0],
+                  c = y + d[1],
+                  e = z + d[2];
+                if (free(a, c, e)) {
+                  to = [a, c, e];
+                  f++;
+                }
+              }
+            }
+            if (!to) continue;
+            if (
+              Math.abs(to[0] - P.pos.x) > 40 ||
+              Math.abs(to[1] - P.pos.y) > 40 ||
+              Math.abs(to[2] - P.pos.z) > 40
+            )
+              continue;
+            const other = get(to[0], to[1], to[2]);
+            set(to[0], to[1], to[2], b);
+            set(x, y, z, other === WATER ? WATER : AIR);
+            flows.delete(k);
+            const nk = to.join(",");
+            flows.set(nk, f);
+            active.add(nk);
+          }
+          if (flows.size > 3000) flows.clear();
+        }
+
+        /* ---------- tools ---------- */
+        let tool = 0,
+          mat = 1;
+        function ray(max) {
+          const o = cam.position,
+            d = lookDir();
+          let prev = null;
+          for (let t = 0; t < max; t += 0.05) {
+            const p = o.clone().addScaledVector(d, t),
+              x = Math.floor(p.x),
+              y = Math.floor(p.y),
+              z = Math.floor(p.z),
+              b = get(x, y, z);
+            if (b !== AIR) return { x, y, z, b, prev, point: p };
+            prev = [x, y, z];
+          }
+          return null;
+        }
+        function collect(x, y, z) {
+          set(x, y, z, AIR);
+          score++;
+          say("Star shard " + score);
+          beep(1400, 0.4, "triangle", 0.12);
+          save();
+        }
+        function place() {
+          const h = ray(8);
+          if (!h || !h.prev) return;
+          const [x, y, z] = h.prev,
+            b = MATS[mat][0];
+          set(x, y, z, b);
+          if (solid(b) && hits(P.pos, half())) set(x, y, z, AIR);
+          else beep(300, 0.08);
+        }
+        function use() {
+          const d = lookDir(),
+            front = cam.position.clone().addScaledVector(d, 4),
+            t = TOOLS[tool];
+          if (t === "Break") {
+            const h = ray(8);
+            if (!h) return;
+            if (h.b === STAR) collect(h.x, h.y, h.z);
+            else if (h.b === TNT) {
+              fuses.push({ x: h.x, y: h.y, z: h.z, t: 0.8 });
+              say("Fuse lit");
+            } else {
+              set(h.x, h.y, h.z, AIR);
+              for (let i = 0; i < 4; i++)
+                spawn(
+                  V(h.x + 0.5, h.y + 0.5, h.z + 0.5),
+                  V(
+                    Math.random() - 0.5,
+                    Math.random() - 0.5,
+                    Math.random() - 0.5,
+                  ).multiplyScalar(6),
+                  0.18,
+                  COL[h.b],
+                  false,
+                  2,
+                );
+              beep(160, 0.1, "square", 0.06);
+            }
+          } else if (t === "Build") place();
+          else if (t === "Grab") {
+            if (held) {
+              held.vel.copy(d).multiplyScalar(22);
+              held = null;
+              beep(400, 0.2);
+              return;
+            }
+            let best = null,
+              bd = 14;
+            for (const b of bodies) {
+              const v = b.pos.clone().sub(cam.position),
+                along = v.dot(d);
+              if (
+                along > 0 &&
+                along < bd &&
+                v.addScaledVector(d, -along).length() < b.r + 0.5
+              ) {
+                best = b;
+                bd = along;
+              }
+            }
+            if (!best) {
+              const h = ray(8);
+              if (h && solid(h.b)) {
+                set(h.x, h.y, h.z, AIR);
+                best = spawn(
+                  V(h.x + 0.5, h.y + 0.5, h.z + 0.5),
+                  V(0, 0, 0),
+                  0.9,
+                  COL[h.b],
+                  false,
+                );
+                if (h.b === TNT) best.bomb = true;
+              }
+            }
+            if (best) {
+              held = best;
+              say("Holding. Use again to throw");
+            }
+          } else if (t === "Crates") {
+            const ball = Math.random() < 0.5;
+            for (let i = 0; i < 3; i++)
+              spawn(
+                front.clone().addScaledVector(P.up, i * 1.05),
+                d.clone().multiplyScalar(4),
+                ball ? 0.9 : 0.95,
+                new THREE.Color().setHSL(Math.random(), 0.75, 0.6),
+                ball,
+              );
+            beep(500, 0.1);
+          } else if (t === "Jelly") {
+            jelly(front.addScaledVector(P.up, 1));
+            beep(260, 0.3);
+          } else if (t === "Rope") {
+            const h = ray(14);
+            if (h && h.prev)
+              rope(V(h.prev[0] + 0.5, h.prev[1] + 0.5, h.prev[2] + 0.5));
+            else rope(front.addScaledVector(P.up, 3));
+            say("Rope hung");
+          } else if (t === "Blast") {
+            spawn(
+              cam.position.clone().addScaledVector(d, 1),
+              d.clone().multiplyScalar(24),
+              0.45,
+              0xe8434f,
+              true,
+              8,
+              true,
+            );
+            beep(700, 0.15, "square", 0.05);
+          } else {
+            const h = ray(20);
+            blackHole(
+              h
+                ? h.point.addScaledVector(d, -1.5)
+                : cam.position.clone().addScaledVector(d, 10),
+            );
+          }
+        }
+
+        /* ---------- interface ---------- */
+        function bar() {
+          $("bar").innerHTML = "";
+          TOOLS.forEach((n, i) => {
+            const b = document.createElement("button");
+            b.textContent =
+              i + 1 + " " + n + (n === "Build" ? ": " + MATS[mat][1] : "");
+            b.className = i === tool ? "on" : "";
+            b.onclick = () => {
+              if (i === 1 && tool === 1) mat = (mat + 1) % MATS.length;
+              tool = i;
+              held = null;
+              bar();
+              if (i === 1) say("Tap Build again or press C to change material");
+            };
+            $("bar").appendChild(b);
+          });
+          const on = $("bar").children[tool];
+          $("bar").scrollLeft = on.offsetLeft - innerWidth / 2 + 40;
+        }
+        const SL = [
+          ["g", "Gravity strength", 0, 3],
+          ["time", "Time speed", 0, 2],
+          ["wind", "Wind", -20, 20],
+          ["bounce", "Bounciness", 0, 1],
+          ["friction", "Friction", 0, 1],
+          ["drag", "Air thickness", 0, 3],
+        ];
+        const PRE = {
+          Earth: [1, 1, 0, 0.3, 0.6, 0.1],
+          Moon: [0.17, 1, 0, 0.35, 0.6, 0],
+          "Ice rink": [1, 1, 0, 0.3, 0, 0.05],
+          "Rubber world": [1, 1, 0, 0.95, 0.3, 0],
+          Hurricane: [1, 1, 16, 0.3, 0.4, 0.2],
+          "Zero G": [0, 1, 0, 0.8, 0.1, 0.05],
+          Honey: [0.6, 0.6, 0, 0, 1, 3],
+        };
+        function lawsUI() {
+          $("laws").innerHTML = "<b>Laws of physics</b>";
+          SL.forEach(([k, n, a, b]) => {
+            const l = document.createElement("label");
+            l.innerHTML =
+              n +
+              ' <span></span><input id="s_' +
+              k +
+              '" type="range" min="' +
+              a +
+              '" max="' +
+              b +
+              '" step="0.05">';
+            const i = l.querySelector("input"),
+              s = l.querySelector("span");
+            i.value = laws[k];
+            s.textContent = (+laws[k]).toFixed(2);
+            i.oninput = () => {
+              laws[k] = +i.value;
+              s.textContent = laws[k].toFixed(2);
+            };
+            $("laws").appendChild(l);
+          });
+          const row = document.createElement("div");
+          row.className = "row";
+          Object.entries(PRE).forEach(([n, v]) => {
+            const b = document.createElement("button");
+            b.textContent = n;
+            b.onclick = () => {
+              SL.forEach((s, i) => (laws[s[0]] = v[i]));
+              lawsUI();
+              say(n);
+            };
+            row.appendChild(b);
+          });
+          const w = document.createElement("button");
+          w.textContent = "Reset world";
+          let armed = false;
+          w.onclick = () => {
+            if (!armed) {
+              armed = true;
+              w.textContent = "Tap again to erase";
+              return;
+            }
+            edits.clear();
+            score = 0;
+            try {
+              localStorage.removeItem("sixfall");
+            } catch (e) {}
+            for (const c of chunks.values())
+              if (c.mesh) {
+                scene.remove(c.mesh);
+                c.mesh.children.forEach((m) => m.geometry.dispose());
+              }
+            chunks.clear();
+            lastK = "";
+            active.clear();
+            home();
+            lawsUI();
+          };
+          row.appendChild(w);
+          $("laws").appendChild(row);
+        }
+        function toggleLaws() {
+          const e = $("laws");
+          e.hidden = !e.hidden;
+          if (!e.hidden) {
+            lawsUI();
+            if (document.pointerLockElement) document.exitPointerLock();
+          }
+        }
+        function fly() {
+          P.fly = !P.fly;
+          P.vel.set(0, 0, 0);
+          say(P.fly ? "Flying" : "Falling");
+        }
+        function setTime(v) {
+          laws.time = laws.time === v ? 1 : v;
+          say(
+            laws.time === 1
+              ? "Time runs"
+              : laws.time
+                ? "Slow time"
+                : "Time frozen. You still move",
+          );
+          if (!$("laws").hidden) lawsUI();
+        }
+        $("bLaws").onclick = toggleLaws;
+        $("bHome").onclick = home;
+        $("bSnd").onclick = () => {
+          mute = !mute;
+          $("bSnd").textContent = mute ? "Sound off" : "Sound on";
+        };
+
+        const keys = {};
+        let started = false,
+          joy = { x: 0, y: 0 };
+        const tb = {};
+        const cvs = renderer.domElement;
+        function lock() {
+          try {
+            const r = cvs.requestPointerLock && cvs.requestPointerLock();
+            if (r && r.catch) r.catch(() => {});
+          } catch (e) {}
+        }
+        $("go").onclick = () => {
+          started = true;
+          $("start").hidden = true;
+          try {
+            ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+          } catch (e) {}
+          if (!document.body.classList.contains("touch")) lock();
+          say("Look at the stone tower and press G");
+        };
+        if (matchMedia("(pointer:coarse)").matches) {
+          document.body.classList.add("touch");
+          $("go").textContent = "Tap to enter";
+        }
+        addEventListener("keydown", (e) => {
+          if (!started) return;
+          if (e.code === "Tab" || e.code === "Space") e.preventDefault();
+          keys[e.code] = true;
+          if (e.repeat) return;
+          if (e.code === "KeyG") gravToLook();
+          else if (e.code === "KeyR") setGravity(V(0, -1, 0));
+          else if (e.code === "KeyT") setTime(0.2);
+          else if (e.code === "KeyZ") setTime(0);
+          else if (e.code === "KeyX") fly();
+          else if (e.code === "KeyH") home();
+          else if (e.code === "Tab") toggleLaws();
+          else if (e.code === "KeyC") {
+            mat = (mat + 1) % MATS.length;
+            bar();
+          } else if (/^Digit[1-8]$/.test(e.code)) {
+            tool = +e.code[5] - 1;
+            held = null;
+            bar();
+          }
+        });
+        addEventListener("keyup", (e) => (keys[e.code] = false));
+        addEventListener("blur", () => {
+          for (const k in keys) keys[k] = false;
+        });
+        function look(dx, dy, s) {
+          P.yaw -= dx * s;
+          P.pitch = Math.max(-1.55, Math.min(1.55, P.pitch - dy * s));
+        }
+        let drag = null;
+        cvs.addEventListener("contextmenu", (e) => e.preventDefault());
+        cvs.addEventListener("pointerdown", (e) => {
+          if (!started) return;
+          if (e.pointerType === "mouse") {
+            if (document.pointerLockElement !== cvs) lock();
+            if (e.button === 2) place();
+            else if (e.button === 0) use();
+          }
+          drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        });
+        addEventListener("pointermove", (e) => {
+          if (document.pointerLockElement === cvs) {
+            look(e.movementX, e.movementY, 0.0024);
+            return;
+          }
+          if (drag && e.pointerId === drag.id) {
+            look(e.clientX - drag.x, e.clientY - drag.y, 0.006);
+            drag.x = e.clientX;
+            drag.y = e.clientY;
+          }
+        });
+        const end = (e) => {
+          if (drag && drag.id === e.pointerId) drag = null;
+        };
+        addEventListener("pointerup", end);
+        addEventListener("pointercancel", end);
+        addEventListener(
+          "wheel",
+          (e) => {
+            if (!started || e.target !== cvs) return;
+            tool = (tool + (e.deltaY > 0 ? 1 : 7)) % 8;
+            held = null;
+            bar();
+          },
+          { passive: true },
+        );
+        let stickId = null;
+        const stick = $("stick");
+        function stickMove(e) {
+          const r = stick.getBoundingClientRect();
+          let x = (e.clientX - r.left - 55) / 45,
+            y = (e.clientY - r.top - 55) / 45;
+          const l = Math.hypot(x, y);
+          if (l > 1) {
+            x /= l;
+            y /= l;
+          }
+          joy = { x, y };
+          $("knob").style.transform =
+            "translate(" + x * 33 + "px," + y * 33 + "px)";
+        }
+        stick.addEventListener("pointerdown", (e) => {
+          stickId = e.pointerId;
+          stick.setPointerCapture(stickId);
+          stickMove(e);
+        });
+        stick.addEventListener("pointermove", (e) => {
+          if (e.pointerId === stickId) stickMove(e);
+        });
+        const stickEnd = () => {
+          stickId = null;
+          joy = { x: 0, y: 0 };
+          $("knob").style.transform = "";
+        };
+        stick.addEventListener("pointerup", stickEnd);
+        stick.addEventListener("pointercancel", stickEnd);
+        document.querySelectorAll("#acts button").forEach((b) => {
+          const a = b.dataset.a;
+          b.addEventListener("pointerdown", (e) => {
+            e.preventDefault();
+            tb[a] = true;
+            if (a === "use") use();
+            else if (a === "alt") place();
+            else if (a === "fly") fly();
+            else if (a === "grav") gravToLook();
+          });
+          ["pointerup", "pointercancel", "pointerleave"].forEach((n) =>
+            b.addEventListener(n, () => (tb[a] = false)),
+          );
+        });
+
+        /* ---------- main loop ---------- */
+        const SKY = {
+          "0,-1,0": 0x8fc4ff,
+          "0,1,0": 0xff9e8a,
+          "1,0,0": 0x8ee0c2,
+          "-1,0,0": 0xbfa3f5,
+          "0,0,1": 0xf5c56b,
+          "0,0,-1": 0x6f86d9,
+        };
+        const NAMES = {
+          "0,-1,0": "down",
+          "0,1,0": "up",
+          "1,0,0": "east",
+          "-1,0,0": "west",
+          "0,0,1": "south",
+          "0,0,-1": "north",
+        };
+        const marker = new THREE.LineSegments(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+          new THREE.LineBasicMaterial({ color: 0xffffff }),
+        );
+        scene.add(marker);
+        function updatePlayer(dt) {
+          const yawQ = new THREE.Quaternion().setFromAxisAngle(
+            V(0, 1, 0),
+            P.yaw,
+          );
+          const f = V(0, 0, -1).applyQuaternion(yawQ).applyQuaternion(P.frame),
+            r = V(1, 0, 0).applyQuaternion(yawQ).applyQuaternion(P.frame);
+          let mx = joy.x + (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0),
+            my = -joy.y + (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+          const wish = f.multiplyScalar(my).addScaledVector(r, mx);
+          if (wish.length() > 1) wish.normalize();
+          wish.multiplyScalar(keys.ShiftLeft || keys.ShiftRight ? 10 : 6);
+          const jump = keys.Space || tb.jump;
+          if (P.fly) {
+            wish
+              .multiplyScalar(2)
+              .addScaledVector(
+                P.up,
+                ((jump ? 1 : 0) - (keys.KeyQ || tb.down ? 1 : 0)) * 10,
+              );
+            P.vel.lerp(wish, Math.min(1, dt * 8));
+          } else {
+            let vu = P.vel.dot(P.up);
+            const flat = P.vel.clone().addScaledVector(P.up, -vu);
+            const under = get(
+              Math.floor(P.pos.x - P.up.x),
+              Math.floor(P.pos.y - P.up.y),
+              Math.floor(P.pos.z - P.up.z),
+            );
+            const grip = P.ground
+              ? under === ICE
+                ? 1.2
+                : 1 + laws.friction * 18
+              : 2;
+            if (wish.lengthSq() > 0 || P.ground)
+              flat.lerp(wish, Math.min(1, dt * grip));
+            vu -= 22 * laws.g * dt;
+            const t = get(
+              Math.floor(P.pos.x),
+              Math.floor(P.pos.y),
+              Math.floor(P.pos.z),
+            );
+            if (t === WATER) {
+              vu += 18 * laws.g * dt;
+              vu *= 1 - 2 * dt;
+              if (jump) vu += 25 * dt;
+            } else if (jump && P.ground) {
+              vu = 8.6;
+              beep(330, 0.12);
+            }
+            if (t === LAVA) {
+              home();
+              return;
+            }
+            if (!P.ground) flat.x += laws.wind * dt * 0.6;
+            vu = Math.max(-32, vu * (1 - laws.drag * dt * 0.3));
+            P.vel.copy(flat).addScaledVector(P.up, vu);
+          }
+          const was = P.ground;
+          P.ground = false;
+          let wall = false;
+          move(
+            P,
+            half(),
+            dt,
+            laws.bounce > 0.7 ? laws.bounce * 0.7 : 0,
+            (a, s, b) => {
+              if (P.up[a]) {
+                if (s === -P.up[a]) P.ground = true;
+              } else wall = true;
+            },
+          );
+          if (wall && was && wish.lengthSq() > 1 && !jump)
+            P.vel.addScaledVector(P.up, 7.5 - P.vel.dot(P.up));
+          const x = Math.floor(P.pos.x),
+            y = Math.floor(P.pos.y),
+            z = Math.floor(P.pos.z);
+          for (let a = -1; a <= 1; a++)
+            for (let b = -1; b <= 1; b++)
+              for (let c = -1; c <= 1; c++)
+                if (get(x + a, y + b, z + c) === STAR)
+                  collect(x + a, y + b, z + c);
+        }
+        let last = performance.now(),
+          statT = 0;
+        function loop(now) {
+          requestAnimationFrame(loop);
+          const dt = Math.min(0.04, (now - last) / 1000);
+          last = now;
+          const wdt = dt * laws.time;
+          stream();
+          if (started) {
+            updatePlayer(dt);
+            updateBodies(wdt);
+            updateSofts(wdt);
+            updateHoles(wdt);
+            cellT += wdt;
+            if (cellT > 0.09) {
+              cellT = 0;
+              updateCells();
+            }
+          }
+          P.view.slerp(P.frame, Math.min(1, dt * 6));
+          cam.quaternion
+            .copy(P.view)
+            .multiply(
+              new THREE.Quaternion().setFromEuler(
+                new THREE.Euler(P.pitch, P.yaw, 0, "YXZ"),
+              ),
+            );
+          cam.position.copy(P.pos).addScaledVector(P.up, 0.65);
+          if (held) {
+            held.pos.lerp(
+              cam.position.clone().addScaledVector(lookDir(), 3),
+              Math.min(1, dt * 14),
+            );
+            held.vel.set(0, 0, 0);
+            held.mesh.position.copy(held.pos);
+            held.life = 60;
+          }
+          const key = [down.x, down.y, down.z].map(Math.round).join(",");
+          scene.background.lerp(new THREE.Color(SKY[key]), dt * 2);
+          scene.fog.color.copy(scene.background);
+          const h = started ? ray(8) : null;
+          marker.visible = !!h;
+          if (h) marker.position.set(h.x + 0.5, h.y + 0.5, h.z + 0.5);
+          statT += dt;
+          if (statT > 0.2) {
+            statT = 0;
+            $("status").innerHTML =
+              "<b>★ " +
+              score +
+              "</b><br>Falling " +
+              NAMES[key] +
+              " · " +
+              laws.g.toFixed(1) +
+              "g<br>Time ×" +
+              laws.time.toFixed(1) +
+              (P.fly ? " · flying" : "") +
+              "<br>" +
+              Math.round(P.pos.x) +
+              ", " +
+              Math.round(P.pos.y) +
+              ", " +
+              Math.round(P.pos.z);
+          }
+          renderer.render(scene, cam);
+        }
+        jelly(V(-4, 3, -6));
+        for (let i = 0; i < 6; i++)
+          spawn(
+            V(4.5 + (i % 2), 0.6 + i * 1.05, -6),
+            V(0, 0, 0),
+            0.95,
+            new THREE.Color().setHSL(i / 7, 0.75, 0.6),
+            false,
+            600,
+          );
+        rope(V(5, 9, -12));
+        setInterval(save, 8000);
+        addEventListener("pagehide", save);
+        bar();
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
